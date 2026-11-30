@@ -1,0 +1,42 @@
+# PoeLLM lab Sigma rules.
+title: PoeLLM-lab implant loop (libgcrypt) execution
+id: 2f9a5f18-7b3e-4c2a-9d2e-1a3b0c9d0001
+status: experimental
+description: >
+  Detects the safe stand-in implant running as a long-lived loop from a
+  libgcrypt-named executable under the user's ~/.local/lib. Maps to the report's
+  process-tree indicator; not evidence of the real malware by itself.
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection_proc:
+    Image|endswith: '/libgcrypt'
+    CommandLine|contains: '--loop'
+  condition: selection_proc
+falsepositives:
+  - Legitimate software named libgcrypt executed with --loop (unlikely)
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1059
+---
+title: PoeLLM-lab implant binary self-delete/resolve path under ./local/lib
+id: 2f9a5f18-7b3e-4c2a-9d2e-1a3b0c9d0002
+status: experimental
+description: >
+  Detects the /proc/<pid>/exe target resolving to a hidden .local/lib path,
+  the report's secondary indicator for the implant resident location.
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection_exe:
+    Image|contains: '/.local/lib/'
+  condition: selection_exe
+falsepositives:
+  - User-installed tools intentionally placed under ~/.local/lib
+level: medium
+tags:
+  - attack.defense_evasion
+  - attack.t1036

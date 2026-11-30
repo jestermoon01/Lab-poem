@@ -1,0 +1,9 @@
+# PoeLLM lab Suricata rules.
+# Alert on the beacon shape: a small, fixed-size newline-terminated JSON poll on
+# 3778 whose destination can change between cycles without a redeploy (H10).
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET 3778 (msg:"PoeLLM lab beacon (dead-drop poll) on 3778"; flow:to_server,established; content:"|22 69 64 22 3a|"; content:"|22 73 74 61 6c 65 22 3a|"; content:"|0a|"; within:256; threshold:type limit, track by_src, seconds 60, count 1; classtype:trojan-activity; sid:9200001; rev:1;)
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET 81 (msg:"PoeLLM lab stager download (bins.sh / python3.6) over 81"; flow:to_server,established; content:"GET /private/"; http_uri; classtype:trojan-activity; sid:9200002; rev:1;)
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET 9999 (msg:"PoeLLM lab exfil length-prefixed tar on 9999"; flow:to_server,established; dsize:>1000; classtype:policy-violation; sid:9200003; rev:1;)

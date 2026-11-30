@@ -1,0 +1,4 @@
+# PoeLLM lab BPF filter (tcpdump -F detections/poellm.bpf, or paste after `tcpdump -i any`).
+# Covers payload download (81), beacon (3778), shell (5001), update poll (5002),
+# exfil (9999), and the mock LiteLLM/Gotenberg surfaces (4000/3000) plus the drop box (80).
+port 81 or port 3778 or port 5001 or port 5002 or port 9999 or port 4000 or port 3000 or port 80

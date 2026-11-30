@@ -1,0 +1,9 @@
+# Runtime artifacts (created by run-in-kali.sh / watchdog.sh)
+logs/
+run/
+exfil-*.tgz
+
+# PyInstaller build output (build-libgcrypt.sh)
+build/
+dist/
+*.spec

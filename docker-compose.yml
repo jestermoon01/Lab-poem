@@ -1,0 +1,56 @@
+name: poellm-lab
+networks:
+  lab:
+    driver: bridge
+    ipam: {config: [{subnet: 92.119.165.0/24}]}
+
+services:
+  dropbox:
+    build: ./lab/dropbox
+    networks: {lab: {ipv4_address: 92.119.165.10}}
+    ports: ["127.0.0.1:8081:80"]
+    # Serve the working copy so editing the poem (rotation) is live.
+    volumes: ["./lab/dropbox/www:/www:ro"]
+
+  c2:
+    build: ./lab/c2
+    networks: {lab: {ipv4_address: 92.119.165.74}}
+    ports: ["127.0.0.1:81:81", "127.0.0.1:3778:3778",
+            "127.0.0.1:5001:5001", "127.0.0.1:5002:5002", "127.0.0.1:9999:9999"]
+    volumes: ["./out:/out"]
+
+  victim1:
+    build: ./lab/victim
+    networks: {lab: {ipv4_address: 92.119.165.21}}
+    ports: ["127.0.0.1:4000:4000", "127.0.0.1:13000:3000"]
+    environment: {API_KEY: sk-lab-0001, MCP_PREVIEW: "1"}
+
+  victim2:
+    build: ./lab/victim
+    networks: {lab: {ipv4_address: 92.119.165.22}}
+    ports: ["127.0.0.1:4001:4000"]
+    environment: {API_KEY: sk-lab-0002, MCP_PREVIEW: "0"}   # patched
+
+  operator:
+    build: ./lab/operator
+    networks: {lab: {ipv4_address: 92.119.165.30}}
+    volumes:
+      - "./:/lab"
+      - "./out:/out"
+      # Needed by tests 07/08/09, which shell out to `docker compose`.
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    environment:
+      PYTHONPATH: /lab/lab/implant
+    command: ["sleep", "infinity"]
+
+  net:
+    image: nicolaka/netshoot
+    # host networking so tcpdump sees every container's bridge traffic (a
+    # sidecar on the bridge only sees its own veth, i.e. nothing).
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: ["./out:/out"]
+    # -U = unbuffered, so the pcap is flushed to the bind mount while running.
+    # Port 80 = the drop box inside the bridge (8081 is only the host mapping).
+    command: ["tcpdump", "-i", "any", "-U", "-s0", "-w", "/out/capture.pcap",
+              "port 81 or port 3778 or port 5001 or port 9999 or port 4000 or port 80"]

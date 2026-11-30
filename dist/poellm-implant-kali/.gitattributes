@@ -1,0 +1,8 @@
+# Keep shell/Python/CSS/text as LF so they work when cloned onto Linux (Kali),
+# even though this machine has core.autocrlf=true.
+*.sh text eol=lf
+*.py text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+# The implant executable is a binary ELF; never touch it.
+libgcrypt binary
