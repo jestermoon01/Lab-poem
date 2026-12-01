@@ -1,0 +1,4 @@
+# runtime artifacts produced by dashboard.py / c2_host.py
+received/
+c2.log
+__pycache__/
