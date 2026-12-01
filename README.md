@@ -14,7 +14,7 @@ IPv4 (`driver`/`diode`/`decryption`/`string` → **92.119.165.74**). Rotating th
 C2 = editing four words in a public file; the binary never changes.
 
 The resolver is the only part of PoeLLM reproduced faithfully. Everything else
-(LiteLLM MCP RCE, ELF implant, miner, scanner) is a safe stand-in or a mock.
+(LiteLLM MCP RCE, implant, miner, scanner) is a safe stand-in or a mock.
 
 ## What this is and is not
 
@@ -86,6 +86,20 @@ make beacons       # keeps climbing, to a new address, same process
 | H9 | Victim becomes scanner → worm growth | test_09 | victim1 finds (but cannot infect) victim2 |
 | H10 | Blocklists are short-lived | rotate twice, replay | old IP dead, new IP live |
 
+## Persistence & privilege escalation
+
+* **Privilege escalation:** the forged `POST /mcp-rest/test/connection` is an
+  *authenticated* LiteLLM MCP **preview** feature, but it runs `command`/`args`
+  as the service account — and the mock runs as **root**, so a normal API key
+  yields a UID-0 shell. Test by `curl`-ing the endpoint with
+  `"args": ["-c","id"]` and reading `uid=0(root)` in `stdout` (see `test_05`);
+  a missing key → `401`, a patched target → `404`.
+* **Persistence:** `libgcrypt --install-persist` drops two root-owned hooks —
+  `/etc/profile.d/00-libgcrypt.sh` (login-shell relaunch) and
+  `/etc/cron.d/libgcrypt` (`*/5 * * * * root … --loop`). Exercised by `test_07`.
+* Minimal, runnable code for every technique (resolution, privesc, persistence,
+  beacon, shell, exfil, self-update, rotation, scan) is in the run report, §7.3.
+
 ## Two things to know
 
 1. **Poem fix (rule 3).** The resolver's rule 3 requires the comma to be
@@ -97,18 +111,19 @@ make beacons       # keeps climbing, to a new address, same process
    testable), and a TCP line protocol on `3778` (A1 — the report names the port
    but not the transport).
 
-## Run report & Kali package
+## Run report & C2
 
 * `REPORT-poellm-lab.md` — the run report: assumptions, the GitHub poem commit
-  used, results, and the evasion analysis.
-* `dist/poellm-implant-kali.tar.gz` — the implant packaged as a single-file ELF
-  for a Kali VM, with a local drop box and companion C2 (`README-KALI.md`).
+  used, results, the evasion analysis, **how the C2 works end to end (§6)**, a
+  **persistence + privilege-escalation guide with minimal code per technique
+  (§7)**, and **how to stand a C2 up on a VPS or Raspberry Pi (§8)**.
+* `c2-host/dashboard.py` — single-file operator dashboard (dead drop + C2 + VM
+  control); `c2-host/c2_host.py` — standalone C2 listeners.
 
 ## Publication
 
 This lab is published at `https://github.com/jestermoon01/Lab-poem` (branch
-`main`). The Kali implant bundle it ships under `dist/` has its own repo at
-`https://github.com/jestermoon01/podamn.git`.
+`main`).
 
 The poem lives at
 `lab/dropbox/www/ejejejdfbbebe/nodejs.org/refs/heads/main/static/dash.css` and is
