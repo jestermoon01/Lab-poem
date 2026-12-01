@@ -442,6 +442,11 @@ the lab can be exercised on a Windows box in addition to the Kali ELF.
 **Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/libgcrypt.exe`
 (10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host).
 
+**Published as a release asset** (not committed to git — assets bypass the repo
+tree, so `dist/` being git-ignored is irrelevant):
+`https://github.com/jestermoon01/podamn/releases/download/implant-windows-v1/libgcrypt.exe`
+(tag `implant-windows-v1`).
+
 Built and smoke-tested on this machine:
 
 ```powershell
