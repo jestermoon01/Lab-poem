@@ -131,7 +131,7 @@ example, and documented here:
 
 Two robustness fixes were also applied: the drop box now bind-mounts
 `./lab/dropbox/www` (rotation is **live**, no image rebuild), and two capture
-bugs were fixed (see §5.4).
+bugs were fixed (see §5.5).
 
 ---
 
@@ -289,7 +289,7 @@ Every beacon is preceded by a plain HTTP `GET` of the poem (`200`, 852 B,
 
 ### 4.6 Capture
 
-`out/capture.pcap` — see §5.4. It contains the dead-drop `GET`s on port 80 and
+`out/capture.pcap` — see §5.5. It contains the dead-drop `GET`s on port 80 and
 the beacon SYNs to `92.119.165.74:3778`:
 
 ```
@@ -333,7 +333,79 @@ the beacon SYNs to `92.119.165.74:3778`:
 9. **Self-update.** The implant re-fetches its own body over the C2's HTTP(81)
    and overwrites itself, so the on-disk artifact mutates over time.
 
-### 5.2 Why the *provided* detections are weak (what gets through)
+### 5.2 The word→byte dictionary, in detail
+
+The whole C2 address is carried by a **19-entry, hard-coded map** in
+`resolver.py` — the `DICTIONARY`. It is the only key: the poem supplies four
+*words*, the dictionary turns each word into one *byte*, and `ORDER = (3,4,1,2)`
+decides which byte is which octet.
+
+**How it works (one pass, no arithmetic).** The four anchors mark four words
+(§2.2), each word `w` becomes `DICTIONARY[w]`, and the four bytes are joined as
+`a.b.c.d` with `a=anchor3, b=anchor4, c=anchor1, d=anchor2`. There is no secret,
+no key exchange and no transform beyond the word↔byte table — the "encryption"
+is just a lookup that an observer would have to reverse-engineer.
+
+**The full dictionary (19 words → 19 bytes).** The first four are the "real" C2
+words; the other **15 are decoys** so that a token-extraction drift yields a
+*plausible-but-wrong* byte instead of an obvious error:
+
+| word | byte | word | byte | word | byte |
+| --- | --- | --- | --- | --- | --- |
+| **driver** | 92 | **diode** | 119 | **decryption** | 165 |
+| **string** | 74 | salt | 13 | cable | 8 |
+| glass | 201 | wire | 88 | paper | 7 |
+| hum | 230 | dust | 41 | handshake | 66 |
+| noise | 99 | room | 120 | dark | 17 |
+| fans | 44 | wall | 55 | key | 31 |
+| door | 64 |  |  |  |  |
+
+**How big is it.** 19 words, **19 distinct byte values out of 256** (≈ 7.4%),
+spanning 7…230 — no `0`, no `255`, and the values are scattered rather than
+contiguous, so a decoded octet never looks like a "network pattern".
+
+**Can it reach any IPv4 address I want? No.** Because each octet must
+*independently* be one of those 19 values:
+
+> reachable addresses = 19⁴ = **130,321** = **0.00303 %** of the 2³² IPv4 space.
+
+(Per-octet coverage is 19/256 ≈ 7.42 %, so a random address encodes with
+probability (19/256)⁴ ≈ 3 × 10⁻⁵.)
+
+Consequences:
+
+* `92.119.165.74` **works** — 92, 119, 165, 74 are all in the set. That is
+  *why* the lab's planted C2 is that address.
+* `10.0.0.1`, `127.0.0.1`, `1.2.3.4`, `192.168.1.6` all **fail** — 0, 1, 2, 3,
+  4, 10, 127, 168, 192 aren't in the set.
+* Inside a **/24** you can address only the 19 host values that are in the set:
+  for `92.119.165.0/24` that is `.7 .8 .13 .17 .31 .41 .44 .55 .64 .66 .74 .88
+  .92 .99 .119 .120 .165 .201 .230` — never `.21`/`.22`/`.30`, and never every
+  host.
+* To cover **all** of IPv4 you would need a **256-word** dictionary (one word
+  per byte). With 19 words the implant can only ever point at 130,321 addresses.
+
+**Tested live** — the dashboard's `POST /api/setip` is exactly this reverse
+lookup (`BYTE_WORD`), and it refuses anything the table can't encode:
+
+| IP | result |
+| --- | --- |
+| `92.119.165.74` | **ok** → anchors 3=`driver` 4=`diode` 1=`decryption` 2=`string` |
+| `92.119.165.64` | **ok** (64 = `door`) → poem re-resolves `.74` → `.64` |
+| `8.8.8.8` | **ok** (8 = `cable`) |
+| `230.230.230.230` | **ok** (230 = `hum`) |
+| `92.119.165.5` | **rejected** — no word for octet `5` |
+| `10.0.0.1` | **rejected** — no word for octets `0, 1, 10` |
+| `127.0.0.1` | **rejected** — no word for octets `0, 1, 127` |
+| `192.168.1.6` | **rejected** — no word for octets `1, 6, 168, 192` |
+
+**So: "can it optimally match any range?"** Not with 19 words. If a specific
+target must be encoded, either the **dictionary** grows to 256 entries or the
+operator picks the C2 from the 130,321-address reachable set. The tiny table is a
+deliberate trade — it keeps the poem short and readable (the cover story) at the
+cost of addressing freedom.
+
+### 5.3 Why the *provided* detections are weak (what gets through)
 
 | Detection | Trigger | Trivial evasion |
 | --- | --- | --- |
@@ -350,7 +422,7 @@ repeated plaintext `GET` of the *same* static asset at a regular interval
 signatures of *this safe stand-in*, not behavioural detections; against the real
 ELF implant they would largely miss.
 
-### 5.3 What would actually catch it
+### 5.4 What would actually catch it
 
 * **Periodic-asset-fetch analytics:** flag a process that fetches the *same*
   public asset at a machine-like cadence (the H1 step).
@@ -364,7 +436,7 @@ ELF implant they would largely miss.
   carry a `command`/`args` (the feature is legitimate, but its abuse is
   distinctive server-side).
 
-### 5.4 Capture fixes applied in this run
+### 5.5 Capture fixes applied in this run
 
 The pcap was originally **0 bytes** (two real bugs, both fixed):
 
@@ -650,7 +722,7 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
   (glibc) it runs natively.
 * The **full lab is uncommitted**; only the poem is published on GitHub
   (`main@83dc966`).
-* The **pcap** required the two fixes in §5.4; it is now populated, but the
+* The **pcap** required the two fixes in §5.5; it is now populated, but the
   authoritative evidence remains `out/c2.log` plus the drop box's access log.
 
 ---
