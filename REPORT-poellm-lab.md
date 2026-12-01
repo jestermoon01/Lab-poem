@@ -17,6 +17,7 @@ the remote-command channels follow the rotated address.
 | Lab source | `https://github.com/jestermoon01/Lab-poem` (this lab, `main`) |
 | Kali implant bundle | `https://github.com/jestermoon01/podamn.git` (`main` @ `a7398ee`) |
 | Executable deliverable | `dist/poellm-implant-kali.tar.gz` (Kali-ready ELF) |
+| Windows deliverable | `dist/poellm-implant-kali/dist/libgcrypt.exe` (single-file Windows `.exe`, ~9.7 MB) |
 
 ---
 
@@ -35,6 +36,7 @@ Chronological summary of the work across this project.
 | 7 | Repackaged the Kali deliverable and recorded everything here. | `dist/poellm-implant-kali.tar.gz` (5.79 MB); this report |
 | 8 | Stood up a **C2 on the Windows host** (`c2_host.py`) and pulled a real image **out of the Kali VM** into the host's `received/`. | `c2-host/`; §6 |
 | 9 | Added `exfil-downloads.sh` (walk a folder, exfil every image) and the `pull-exfil.sh` helper; published the lab here. | `podamn@a7398ee`; this repo |
+| 10 | Built a **Windows `.exe`** of the implant (not just the Kali ELF) with PyInstaller and smoke-tested it on this host: `--resolve-only` → `92.119.165.74 fresh`; rotation `string→glass` → `92.119.165.201`. | `dist/poellm-implant-kali/dist/libgcrypt.exe` (10,138,068 B, §6.1) |
 
 **Repositories**
 
@@ -432,10 +434,39 @@ Without the address plant (no admin), the same C2 is still reachable from Kali a
 the host's LAN IP `192.168.1.6`; with it, the implant talks to the host at the
 **same address the poem resolves to** (`92.119.165.74`).
 
-> **Framing:** this is the lab's **safe stand-in** implant — no real miner (a
-> SHA-256 CPU burn stands in) and no external egress (it only talks to the
-> address it resolves from the poem). It reproduces behaviour for testing and
-> detection work; it is not functional crimeware. Keep it inside the VM.
+### 6.1 Windows `.exe` build (a second target, not Kali)
+
+The same implant was also frozen into a **standalone Windows executable**, so
+the lab can be exercised on a Windows box in addition to the Kali ELF.
+
+**Artifact:** `poellm-lab/dist/poellm-implant-kali/dist/libgcrypt.exe`
+(10,138,068 bytes ≈ 9.7 MB, PyInstaller onefile, built on this Windows host).
+
+Built and smoke-tested on this machine:
+
+```powershell
+python -m pip install --user pyinstaller      # PyInstaller 6.22.3, Python 3.15.2
+python -m PyInstaller --onefile --clean --name libgcrypt libgcrypt.py
+# -> dist\libgcrypt.exe
+```
+
+Verified against a local `http.server` serving the poem:
+
+```text
+$ libgcrypt.exe --resolve-only --support http://127.0.0.1:8082/dash.css
+92.119.165.74 fresh                 # before editing the poem
+92.119.165.201 fresh                # after string -> glass (§4.3 rotation)
+```
+
+So the Windows binary reproduces the same dead-drop resolution and the same
+one-word rotation as the ELF: the C2 moves, the binary hash does not.
+
+> **Scope note:** this is the lab's safe stand-in. The POSIX-only pieces
+> (`/etc/profile.d` and `/etc/cron.d` persistence, `tar` exfil, `stdin` shell)
+> are **not** re-implemented for Windows; the `.exe` is validated for
+> resolution + beacon behaviour, which is what the rotation story needs.
+
+
 
 ---
 
@@ -488,3 +519,4 @@ docker compose exec -T operator python rotate.py --word glass          # rotate
 | `c2-host/c2_host.py` | host-side C2 (beacon/shell/update/exfil + HTTP 81 + browse 8080) |
 | `c2-host/setup-address.ps1` / `.cmd` | plant `92.119.165.74/32` on the host + open the firewall (elevated) |
 | `poellm-lab/dist/poellm-implant-kali.tar.gz` | Kali executable package |
+| `poellm-lab/dist/poellm-implant-kali/dist/libgcrypt.exe` | Windows single-file executable (PyInstaller onefile) |
